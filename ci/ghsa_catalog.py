@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Convert GitHub Advisory Database *malware* advisories into a Bumblebee
 exposure catalog.
 
@@ -19,10 +18,12 @@ not alias a MAL- id is dropped. This converter fills exactly that gap:
     AND enumerates exact versions (range-only advisories are skipped and
     counted, matching v0.1's exact-match constraint).
 """
+
 import argparse
 import json
 import os
 import sys
+from typing import TypedDict
 
 # OSV ecosystem string -> Bumblebee ecosystem. Mirrors bumblebee's
 # internal/osv ecosystemMap; ecosystems with no on-disk inventory
@@ -40,6 +41,14 @@ MALWARE_CWE = "CWE-506"
 SCHEMA_VERSION = "0.1.0"
 
 
+class _CatalogEntry(TypedDict):
+    id: str
+    ecosystem: str
+    package: str
+    versions: list[str]
+    severity: str
+
+
 def cwe_ids(obj):
     ds = (obj or {}).get("database_specific") or {}
     ids = ds.get("cwe_ids") or []
@@ -54,8 +63,7 @@ def is_malware(rec):
 
 
 def aliases_mal(rec):
-    return any(isinstance(a, str) and a.startswith("MAL-")
-               for a in rec.get("aliases", []))
+    return any(isinstance(a, str) and a.startswith("MAL-") for a in rec.get("aliases", []))
 
 
 def map_ecosystem(osv_eco):
@@ -63,7 +71,7 @@ def map_ecosystem(osv_eco):
     return ECOSYSTEM_MAP.get(base)
 
 
-def record_to_entries(rec, ecosystems, stats):
+def record_to_entries(rec, ecosystems, stats) -> list[_CatalogEntry]:
     if rec.get("withdrawn"):
         stats["skipped_withdrawn"] += 1
         return []
@@ -74,7 +82,7 @@ def record_to_entries(rec, ecosystems, stats):
         stats["skipped_mal_aliased"] += 1
         return []
     ghsa_id = rec.get("id", "")
-    out = []
+    out: list[_CatalogEntry] = []
     for aff in rec.get("affected", []):
         pkg = aff.get("package") or {}
         eco = map_ecosystem(pkg.get("ecosystem", ""))
@@ -87,13 +95,15 @@ def record_to_entries(rec, ecosystems, stats):
         if not versions:  # range-only: no exact version to match on
             stats["skipped_no_versions"] += 1
             continue
-        out.append({
-            "id": f"{ghsa_id}#{eco}:{name}",
-            "ecosystem": eco,
-            "package": name,
-            "versions": versions,
-            "severity": "critical",
-        })
+        out.append(
+            {
+                "id": f"{ghsa_id}#{eco}:{name}",
+                "ecosystem": eco,
+                "package": name,
+                "versions": versions,
+                "severity": "critical",
+            }
+        )
     return out
 
 
@@ -109,16 +119,20 @@ def iter_json_files(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--advisories", required=True,
-                    help="path to advisories/github-reviewed (or a single "
-                         ".json advisory)")
+    ap.add_argument(
+        "--advisories",
+        required=True,
+        help="path to advisories/github-reviewed (or a single .json advisory)",
+    )
     ap.add_argument("--out", required=True)
     ap.add_argument("--source", default="")
-    ap.add_argument("--ecosystems",
-                    default="npm,pypi,go,rubygems,packagist,editor-extension")
-    ap.add_argument("--include-mal-aliased", action="store_true",
-                    help="also emit advisories that alias an OSSF MAL- id "
-                         "(overlaps the osv-malicious.json asset)")
+    ap.add_argument("--ecosystems", default="npm,pypi,go,rubygems,packagist,editor-extension")
+    ap.add_argument(
+        "--include-mal-aliased",
+        action="store_true",
+        help="also emit advisories that alias an OSSF MAL- id "
+        "(overlaps the osv-malicious.json asset)",
+    )
     a = ap.parse_args()
 
     ecosystems = {e.strip() for e in a.ecosystems.split(",") if e.strip()}
@@ -126,16 +140,26 @@ def main():
     if unknown:
         sys.exit(f"ghsa_catalog: unknown ecosystem(s): {sorted(unknown)}")
 
-    stats = {"files": 0, "malware_seen": 0, "skipped_mal_aliased": 0,
-             "skipped_no_versions": 0, "skipped_ecosystem": 0,
-             "skipped_withdrawn": 0, "bad": 0}
-    entries = []
+    stats = {
+        "files": 0,
+        "malware_seen": 0,
+        "skipped_mal_aliased": 0,
+        "skipped_no_versions": 0,
+        "skipped_ecosystem": 0,
+        "skipped_withdrawn": 0,
+        "bad": 0,
+    }
+    entries: list[_CatalogEntry] = []
     for fp in iter_json_files(a.advisories):
         stats["files"] += 1
         try:
             with open(fp) as f:
                 rec = json.load(f)
-        except (json.JSONDecodeError, OSError):
+        # The publish recipe uses the runner's python3, not the uv check interpreter.
+        except (
+            json.JSONDecodeError,
+            OSError,
+        ):
             stats["bad"] += 1
             continue
         if not isinstance(rec, dict) or not rec.get("id"):
@@ -145,11 +169,10 @@ def main():
         entries.extend(record_to_entries(rec, ecosystems, stats))
 
     # Deduplicate by id (same package can appear once); keep sorted output.
-    dedup = {}
+    dedup: dict[str, _CatalogEntry] = {}
     for e in entries:
         dedup.setdefault(e["id"], e)
-    entries = sorted(dedup.values(),
-                     key=lambda e: (e["ecosystem"], e["package"], e["id"]))
+    entries = sorted(dedup.values(), key=lambda e: (e["ecosystem"], e["package"], e["id"]))
     if not entries:
         sys.exit("ghsa_catalog: produced 0 entries — refusing to write")
 
@@ -158,8 +181,8 @@ def main():
         "_comment": {
             "source": a.source or "github/advisory-database (CWE-506)",
             "note": "GHSA malware advisories additive to osv-malicious.json; "
-                    "MAL-aliased and range-only records skipped. See "
-                    "ci/ghsa_catalog.py.",
+            "MAL-aliased and range-only records skipped. See "
+            "ci/ghsa_catalog.py.",
             "ecosystems": sorted(ecosystems),
             "malware_advisories_seen": stats["malware_seen"],
             "skipped_mal_aliased": stats["skipped_mal_aliased"],
@@ -170,12 +193,14 @@ def main():
     with open(a.out, "w") as f:
         json.dump(catalog, f, indent=2, sort_keys=False)
         f.write("\n")
-    print(f"ghsa_catalog: {len(entries)} entries from {stats['malware_seen']} "
-          f"malware advisories ({stats['files']} files); skipped "
-          f"{stats['skipped_mal_aliased']} mal-aliased, "
-          f"{stats['skipped_no_versions']} range-only, "
-          f"{stats['skipped_ecosystem']} unsupported-ecosystem",
-          file=sys.stderr)
+    print(
+        f"ghsa_catalog: {len(entries)} entries from {stats['malware_seen']} "
+        f"malware advisories ({stats['files']} files); skipped "
+        f"{stats['skipped_mal_aliased']} mal-aliased, "
+        f"{stats['skipped_no_versions']} range-only, "
+        f"{stats['skipped_ecosystem']} unsupported-ecosystem",
+        file=sys.stderr,
+    )
 
 
 if __name__ == "__main__":

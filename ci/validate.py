@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Validate a generated exposure catalog and emit its *-meta.json.
 
 Checks: parses as JSON, schema_version matches the target, entries is a
@@ -31,10 +30,11 @@ pinned BUMBLEBEE_VERSION is raised to it and has rolled out, (3) only then
 bump here. Bumping here first silently drops this repo's catalogs from every
 endpoint's scan.
 """
+
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def load(path):
@@ -48,32 +48,42 @@ def main():
     ap.add_argument("--old", default="")
     ap.add_argument("--ossf-sha", default="")
     ap.add_argument("--bumblebee-sha", default="")
-    ap.add_argument("--meta-out", default="catalog-meta.json",
-                    help="path to write the freshness/provenance metadata")
-    ap.add_argument("--label", default="",
-                    help="human label identifying which catalog this is")
-    ap.add_argument("--provenance", action="append", default=[],
-                    metavar="KEY=VALUE",
-                    help="extra provenance pairs to stamp into the metadata "
-                         "(repeatable)")
-    ap.add_argument("--target-schema", default="0.1.0",
-                    help="schema_version the DEPLOYED binary supports; the catalog must "
-                         "declare exactly this (see module docstring before changing it)")
+    ap.add_argument(
+        "--meta-out",
+        default="catalog-meta.json",
+        help="path to write the freshness/provenance metadata",
+    )
+    ap.add_argument("--label", default="", help="human label identifying which catalog this is")
+    ap.add_argument(
+        "--provenance",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="extra provenance pairs to stamp into the metadata (repeatable)",
+    )
+    ap.add_argument(
+        "--target-schema",
+        default="0.1.0",
+        help="schema_version the DEPLOYED binary supports; the catalog must "
+        "declare exactly this (see module docstring before changing it)",
+    )
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
 
     try:
         cat = load(a.catalog)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - Report any load failure as a CLI error.
         sys.exit(f"FAIL: catalog does not parse as JSON: {e}")
 
     sv = cat.get("schema_version")
     if sv != a.target_schema:
-        sys.exit(f"FAIL: schema_version={sv!r}, expected {a.target_schema!r}. "
-                 "Endpoints load every catalog from ONE directory and bumblebee refuses a "
-                 "directory that mixes schema versions -- it exits 2 before scanning, with no "
-                 "records and nothing to alert on. Publishing this would silently disable "
-                 "detection fleet-wide.")
+        sys.exit(
+            f"FAIL: schema_version={sv!r}, expected {a.target_schema!r}. "
+            "Endpoints load every catalog from ONE directory and bumblebee refuses a "
+            "directory that mixes schema versions -- it exits 2 before scanning, with no "
+            "records and nothing to alert on. Publishing this would silently disable "
+            "detection fleet-wide."
+        )
 
     entries = cat.get("entries")
     if not isinstance(entries, list) or not entries:
@@ -84,16 +94,18 @@ def main():
     if a.old:
         try:
             old_n = len(load(a.old).get("entries", []))
-        except Exception:
-            old_n = None  # first run / no previous asset
+        except Exception:  # noqa: BLE001 - Treat unreadable or unusable old data as no baseline.
+            old_n = None
     if old_n and not a.force:
         floor = int(old_n * 0.9)
         if n < floor:
-            sys.exit(f"FAIL: entry count dropped {old_n} -> {n} (< floor {floor}); "
-                     "refusing to publish. Re-run with force_publish=true to override.")
+            sys.exit(
+                f"FAIL: entry count dropped {old_n} -> {n} (< floor {floor}); "
+                "refusing to publish. Re-run with force_publish=true to override."
+            )
 
     meta = {
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "schema_version": sv,
         "entry_count": n,
         "previous_entry_count": old_n,
@@ -109,8 +121,7 @@ def main():
         meta[key.strip()] = value.strip()
     with open(a.meta_out, "w") as f:
         json.dump(meta, f, indent=2)
-    print(f"OK: {n} entries (prev {old_n}), schema {sv}"
-          + (f" [{a.label}]" if a.label else ""))
+    print(f"OK: {n} entries (prev {old_n}), schema {sv}" + (f" [{a.label}]" if a.label else ""))
 
 
 if __name__ == "__main__":

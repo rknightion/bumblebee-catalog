@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Prove the published catalog SET loads together in the DEPLOYED binary.
 
 This is the guard for the failure mode that has no other detection.
@@ -51,12 +50,23 @@ def schema_of(path: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--binary", required=True,
-                    help="the DEPLOYED bumblebee binary (a released build, not a main checkout)")
-    ap.add_argument("--bundled", default="",
-                    help="the binary's bundled threat_intel dir, if the release ships one")
-    ap.add_argument("--catalog", action="append", default=[], required=True,
-                    help="a catalog this repo publishes (repeatable)")
+    ap.add_argument(
+        "--binary",
+        required=True,
+        help="the DEPLOYED bumblebee binary (a released build, not a main checkout)",
+    )
+    ap.add_argument(
+        "--bundled",
+        default="",
+        help="the binary's bundled threat_intel dir, if the release ships one",
+    )
+    ap.add_argument(
+        "--catalog",
+        action="append",
+        default=[],
+        required=True,
+        help="a catalog this repo publishes (repeatable)",
+    )
     a = ap.parse_args()
 
     # 1. Every published catalog must agree with every other.
@@ -76,13 +86,17 @@ def main() -> int:
     #    because the endpoint puts both in the same directory.
     bundled_files = []
     if a.bundled and os.path.isdir(a.bundled):
-        bundled_files = [os.path.join(a.bundled, f)
-                         for f in sorted(os.listdir(a.bundled)) if f.endswith(".json")]
+        bundled_files = [
+            os.path.join(a.bundled, f) for f in sorted(os.listdir(a.bundled)) if f.endswith(".json")
+        ]
         bundled_versions = {schema_of(f) for f in bundled_files}
         if bundled_versions and bundled_versions != {published}:
-            print(f"FAIL: binary ships threat_intel at {sorted(bundled_versions)} but this repo "
-                  f"publishes {published}. Endpoints stage BOTH in one directory, so this "
-                  "combination exits 2 and disables detection.", file=sys.stderr)
+            print(
+                f"FAIL: binary ships threat_intel at {sorted(bundled_versions)} but this repo "
+                f"publishes {published}. Endpoints stage BOTH in one directory, so this "
+                "combination exits 2 and disables detection.",
+                file=sys.stderr,
+            )
             return 1
         print(f"OK: {len(bundled_files)} bundled threat_intel catalogs also at {published}")
 
@@ -97,25 +111,47 @@ def main() -> int:
         shutil.copyfile(src, os.path.join(catdir, os.path.basename(src)))
 
     proc = subprocess.run(
-        [a.binary, "scan", "--profile", "baseline", "--root", probe,
-         "--exposure-catalog", catdir, "--max-duration", "60s",
-         "--output", "file", "--output-file", os.path.join(workdir, "out.ndjson")],
-        capture_output=True, text=True,
+        [
+            a.binary,
+            "scan",
+            "--profile",
+            "baseline",
+            "--root",
+            probe,
+            "--exposure-catalog",
+            catdir,
+            "--max-duration",
+            "60s",
+            "--output",
+            "file",
+            "--output-file",
+            os.path.join(workdir, "out.ndjson"),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
     )
     if proc.returncode != 0:
-        print(f"FAIL: the deployed binary rejected the assembled catalog directory "
-              f"(exit {proc.returncode}).", file=sys.stderr)
+        print(
+            f"FAIL: the deployed binary rejected the assembled catalog directory "
+            f"(exit {proc.returncode}).",
+            file=sys.stderr,
+        )
         print(proc.stderr.strip()[:2000], file=sys.stderr)
         return 1
 
     out_path = os.path.join(workdir, "out.ndjson")
     if not os.path.exists(out_path):
-        print("FAIL: binary exited 0 but produced no output file; treating as a load failure.",
-              file=sys.stderr)
+        print(
+            "FAIL: binary exited 0 but produced no output file; treating as a load failure.",
+            file=sys.stderr,
+        )
         return 1
 
-    print(f"OK: deployed binary loaded all {len(a.catalog) + len(bundled_files)} catalogs "
-          "from one directory and completed a scan")
+    print(
+        f"OK: deployed binary loaded all {len(a.catalog) + len(bundled_files)} catalogs "
+        "from one directory and completed a scan"
+    )
     return 0
 
 

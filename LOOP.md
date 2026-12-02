@@ -7,10 +7,10 @@ tracker: github
 landing: pr
 
 Public repository: no host, endpoint, tenant or account identifier and no fleet inventory in any
-tracked file or loop artifact. `just check` only proves the scripts parse, so a green gate says
-almost nothing here: a lane reports which evidence level it reached (a local run diffed against a
-real input, `just lint-workflows`, or a `workflow_dispatch` run). The failure this repo exists to
-prevent is silent: a bad catalog makes Bumblebee exit 2 before scanning and no alert can fire.
+tracked file or loop artifact. `just check` does not exercise the release path. A lane reports
+which evidence level it reached (a local run diffed against a real input, `just lint-workflows`,
+or a `workflow_dispatch` run). The failure this repo exists to prevent is silent: a bad catalog
+makes Bumblebee exit 2 before scanning and no alert can fire.
 
 The tracker working model is `~/repos/agent-docs/docs/github-tracker.md` (maintainers only).
 

@@ -4,27 +4,33 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# nothing to install — ci/*.py is stdlib-only, no lockfile, no venv
+# install the locked check tools (catalog scripts use only the standard library)
 setup:
-    @echo "python3: {{ require('python3') }}"
-    @echo "no dependencies to install (ci/*.py is stdlib-only)"
+    uv sync --locked
 
-# format the justfile (no other formatter is configured in this repo)
+# format the justfile and project Python
 [group('check')]
 fmt:
     @just --fmt
+    uv run --locked ruff format ci tests
 
-# verify justfile formatting — fails if `just fmt` would change it
 [group('check')]
 [no-exit-message]
 fmt-check:
     just --fmt --check
+    uv run --locked ruff format --check ci tests
 
-# syntax-check every CI script — the only static check this repo has today
 [group('check')]
 [no-exit-message]
 lint:
-    python3 -m py_compile ci/*.py
+    uv run --locked ruff check ci tests
+    uv run --locked ast-grep scan --no-ignore hidden .github/workflows
+    uv run --locked python -c 'from pathlib import Path; [compile(p.read_bytes(), str(p), "exec") for p in Path("ci").glob("*.py")]'
+
+[group('check')]
+[no-exit-message]
+typecheck:
+    uv run --locked ty check ci tests
 
 # lint and audit GitHub Actions workflows (needs actionlint + zizmor on PATH)
 [group('check')]
@@ -33,14 +39,15 @@ lint-workflows:
     actionlint
     zizmor .github/workflows/
 
-# no test suite in this repo — see AGENTS.md ("nothing that runs meaningfully on a laptop")
+# use synthetic files; do not fetch upstream feeds or publish assets
 [group('check')]
 test:
-    @echo "no tests in this repo"
+    uv run --locked python -B -m unittest discover -s tests
+    uv run --locked ast-grep test
 
-# the full local gate — exactly what ci.yml enforces
+# the full local gate - exactly what ci.yml enforces
 [group('check')]
-check: fmt-check lint test
+check: fmt-check lint typecheck test
 
 # regenerate the DataDog malicious-package catalog — args pass straight through to the script
 [group('gen')]
