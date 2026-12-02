@@ -1,0 +1,53 @@
+name: Bumblebee pins snapshot proof
+
+on:
+  pull_request:
+    branches: [main]
+    types: [synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    if: >-
+      github.repository == 'rknightion/bumblebee-catalog' &&
+      github.event.pull_request.number == 139 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'run-20261202-1/wave4-bumblebee-catalog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: c237b5f8c0abb39edac577be5c766f8c662f3c8e
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          enable-cache: 'false'
+          github-token: ''
+          download-from-astral-mirror: 'false'
+      - name: Generate and verify only the synthetic pin snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          snapshot=rule-tests/__snapshots__/bumblebee-pins-snapshot.yml
+          test "$(git rev-parse HEAD)" = c237b5f8c0abb39edac577be5c766f8c662f3c8e
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          test ! -e "$snapshot"
+          test ! -L "$snapshot"
+          uv sync --locked --no-install-workspace --no-build
+          cli=(uv run --locked --no-sync --offline ast-grep)
+          version="$("${cli[@]}" --version)"
+          test "$version" = 'ast-grep 0.51.3'
+          printf '%s\n' "$version"
+          "${cli[@]}" test --filter '^bumblebee-pins$' --update-all
+          "${cli[@]}" test --filter '^bumblebee-pins$'
+          test -s "$snapshot"
+          test -f "$snapshot"
+          test ! -L "$snapshot"
+          test "$(git status --porcelain=v1 --untracked-files=all)" = "?? $snapshot"
+          digest="$(sha256sum "$snapshot")"
+          encoded="$(base64 -w0 "$snapshot")"
+          printf 'SNAPSHOT %s %s %s\n' "$snapshot" "${digest%% *}" "$encoded"
