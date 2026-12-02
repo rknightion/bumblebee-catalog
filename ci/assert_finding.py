@@ -1,5 +1,5 @@
-#!/usr/bin/env python3
 """Assert a scan NDJSON contains a finding for the expected package@version."""
+
 import argparse
 import json
 import sys
@@ -33,8 +33,10 @@ def main():
             rec.get("package_name"),
             rec.get("normalized_name"),
         ):
-            print(f"OK: finding emitted for {expect} "
-                  f"(catalog_id={rec.get('catalog_id')}, severity={rec.get('severity')})")
+            print(
+                f"OK: finding emitted for {expect} "
+                f"(catalog_id={rec.get('catalog_id')}, severity={rec.get('severity')})"
+            )
             return
     seen = [f"{f.get('package_name')}@{f.get('version', '')}" for f in findings][:5]
     sys.exit(f"FAIL: no finding for {expect}; saw {len(findings)} finding record(s): {seen}")

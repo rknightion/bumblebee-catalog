@@ -1,0 +1,20 @@
+id: bumblebee-pins
+valid:
+  - |
+    env:
+      BUMBLEBEE_SHA: 0123456789abcdef0123456789abcdef01234567
+      BUMBLEBEE_RELEASE: 1.2.3
+  - |
+    env:
+      BUMBLEBEE_SHA: '0123456789abcdef0123456789abcdef01234567'
+      BUMBLEBEE_RELEASE: "1.2.3-rc.1"
+invalid:
+  - |
+    env:
+      BUMBLEBEE_SHA: 1.2.3
+  - |
+    env:
+      BUMBLEBEE_RELEASE: 0123456789abcdef0123456789abcdef01234567
+  - |
+    env:
+      BUMBLEBEE_RELEASE: v1.2.3

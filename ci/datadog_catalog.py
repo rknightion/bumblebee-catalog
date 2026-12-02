@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Convert the DataDog malicious-software-packages-dataset into a Bumblebee
 exposure catalog.
 
@@ -20,6 +19,7 @@ not ingest DataDog's data, and DataDog uniquely covers editor extensions and
 AI agent skills. Output validates against
 docs/schema/v0.1.0/exposure-catalog.schema.json in the pinned bumblebee.
 """
+
 import argparse
 import json
 import os
@@ -48,8 +48,7 @@ def build_entries(samples_dir, ecosystems, stats):
             continue
         manifest = os.path.join(samples_dir, folder, "manifest.json")
         if not os.path.isfile(manifest):
-            print(f"datadog_catalog: no manifest for {folder} at {manifest}",
-                  file=sys.stderr)
+            print(f"datadog_catalog: no manifest for {folder} at {manifest}", file=sys.stderr)
             continue
         with open(manifest) as f:
             data = json.load(f)
@@ -62,30 +61,32 @@ def build_entries(samples_dir, ecosystems, stats):
             else:
                 stats["skipped_no_versions"] += 1
                 continue
-            entries.append({
-                "id": f"DATADOG-{ecosystem}:{package}",
-                "ecosystem": ecosystem,
-                "package": package,
-                "versions": vers,
-                "severity": "critical",
-            })
-            stats["by_ecosystem"][ecosystem] = \
-                stats["by_ecosystem"].get(ecosystem, 0) + 1
+            entries.append(
+                {
+                    "id": f"DATADOG-{ecosystem}:{package}",
+                    "ecosystem": ecosystem,
+                    "package": package,
+                    "versions": vers,
+                    "severity": "critical",
+                }
+            )
+            stats["by_ecosystem"][ecosystem] = stats["by_ecosystem"].get(ecosystem, 0) + 1
     entries.sort(key=lambda e: (e["ecosystem"], e["package"], e["id"]))
     return entries
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--samples", required=True,
-                    help="path to the dataset's samples/ directory")
+    ap.add_argument("--samples", required=True, help="path to the dataset's samples/ directory")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--source", default="",
-                    help="provenance label (e.g. repo URL @ commit)")
-    ap.add_argument("--ecosystems", default="npm,pypi,editor-extension",
-                    help="comma-separated Bumblebee ecosystems to emit. "
-                         "agent-skill is omitted by default until it is added "
-                         "to the published exposure-catalog schema enum.")
+    ap.add_argument("--source", default="", help="provenance label (e.g. repo URL @ commit)")
+    ap.add_argument(
+        "--ecosystems",
+        default="npm,pypi,editor-extension",
+        help="comma-separated Bumblebee ecosystems to emit. "
+        "agent-skill is omitted by default until it is added "
+        "to the published exposure-catalog schema enum.",
+    )
     a = ap.parse_args()
 
     ecosystems = {e.strip() for e in a.ecosystems.split(",") if e.strip()}
@@ -103,8 +104,8 @@ def main():
         "_comment": {
             "source": a.source or "DataDog/malicious-software-packages-dataset",
             "note": "Malicious-package dataset (Apache-2.0). null "
-                    "(all-versions) records are skipped for exact-match "
-                    "ecosystems; see ci/datadog_catalog.py.",
+            "(all-versions) records are skipped for exact-match "
+            "ecosystems; see ci/datadog_catalog.py.",
             "ecosystems": sorted(ecosystems),
             "records_seen": stats["seen"],
             "skipped_no_versions": stats["skipped_no_versions"],
@@ -115,10 +116,12 @@ def main():
     with open(a.out, "w") as f:
         json.dump(catalog, f, indent=2, sort_keys=False)
         f.write("\n")
-    print(f"datadog_catalog: {len(entries)} entries "
-          f"({stats['by_ecosystem']}) from {stats['seen']} records; "
-          f"skipped {stats['skipped_no_versions']} no-version records",
-          file=sys.stderr)
+    print(
+        f"datadog_catalog: {len(entries)} entries "
+        f"({stats['by_ecosystem']}) from {stats['seen']} records; "
+        f"skipped {stats['skipped_no_versions']} no-version records",
+        file=sys.stderr,
+    )
 
 
 if __name__ == "__main__":

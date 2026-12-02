@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Build a minimal npm project fixture from the first npm catalog entry.
 
 Writes <out>/package-lock.json (lockfileVersion 3) containing the exact
@@ -7,6 +6,7 @@ yield a finding. Prints "<package>@<version>" for the assertion step. This is a
 self-derived positive test: it proves the freshly generated catalog both loads
 and matches end-to-end, without hardcoding any package that might age out.
 """
+
 import argparse
 import json
 import os
