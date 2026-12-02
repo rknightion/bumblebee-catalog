@@ -72,7 +72,7 @@ def main():
 
     try:
         cat = load(a.catalog)
-    except Exception as e:  # noqa: BLE001 - Report any load failure as a CLI error.
+    except OSError as e:
         sys.exit(f"FAIL: catalog does not parse as JSON: {e}")
 
     sv = cat.get("schema_version")
@@ -94,7 +94,7 @@ def main():
     if a.old:
         try:
             old_n = len(load(a.old).get("entries", []))
-        except Exception:  # noqa: BLE001 - Treat unreadable or unusable old data as no baseline.
+        except OSError:
             old_n = None
     if old_n and not a.force:
         floor = int(old_n * 0.9)
