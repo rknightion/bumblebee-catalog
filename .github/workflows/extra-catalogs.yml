@@ -78,6 +78,8 @@ jobs:
         with:
           just-version: '1.59.0'
 
+      - uses: rknightion/.github/.github/actions/setup-uv@47daba3c58a92980a69a843ce966a3d3e6192ab5 # v1.42.2
+
       - name: Checkout bumblebee (pinned)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -224,5 +226,5 @@ jobs:
           gh release upload catalog-latest --repo "$GITHUB_REPOSITORY" --clobber \
             datadog-malicious.json datadog-meta.json \
             ghsa-malicious.json ghsa-meta.json
-          echo "Published datadog-malicious.json ($(python3 -c "import json;print(len(json.load(open('datadog-malicious.json'))['entries']))") entries)"
-          echo "Published ghsa-malicious.json ($(python3 -c "import json;print(len(json.load(open('ghsa-malicious.json'))['entries']))") entries)"
+          echo "Published datadog-malicious.json ($(uv run --locked python -c "import json;print(len(json.load(open('datadog-malicious.json'))['entries']))") entries)"
+          echo "Published ghsa-malicious.json ($(uv run --locked python -c "import json;print(len(json.load(open('ghsa-malicious.json'))['entries']))") entries)"

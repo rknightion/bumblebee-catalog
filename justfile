@@ -52,32 +52,32 @@ check: fmt-check lint typecheck test
 # regenerate the DataDog malicious-package catalog — args pass straight through to the script
 [group('gen')]
 gen-datadog-catalog *args:
-    python3 ci/datadog_catalog.py {{ args }}
+    uv run --locked python ci/datadog_catalog.py {{ args }}
 
 # regenerate the GHSA (CWE-506) malware catalog — args pass straight through to the script
 [group('gen')]
 gen-ghsa-catalog *args:
-    python3 ci/ghsa_catalog.py {{ args }}
+    uv run --locked python ci/ghsa_catalog.py {{ args }}
 
 # validate a generated catalog and write its *-meta.json — args pass straight through to the script
 [group('gen')]
 validate-catalog *args:
-    python3 ci/validate.py {{ args }}
+    uv run --locked python ci/validate.py {{ args }}
 
 # build a fixture package that should trip a given catalog — args pass straight through to the script
 [group('gen')]
 make-fixture *args:
-    python3 ci/make_fixture.py {{ args }}
+    uv run --locked python ci/make_fixture.py {{ args }}
 
 # assert a bumblebee scan actually flagged the seeded fixture — args pass straight through to the script
 [group('gen')]
 assert-finding *args:
-    python3 ci/assert_finding.py {{ args }}
+    uv run --locked python ci/assert_finding.py {{ args }}
 
 # assert the full published catalog SET loads in the deployed bumblebee binary — args pass through
 [group('gen')]
 assert-catalog-set *args:
-    python3 ci/assert_catalog_set.py {{ args }}
+    uv run --locked python ci/assert_catalog_set.py {{ args }}
 
 # GitHub issues and the rknightion Project; maintainers only (needs the tracker tools and credentials)
 [group('tracker')]
