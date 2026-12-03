@@ -49,7 +49,7 @@ silently drops every catalog in this repo from every scan.** The safe order is:
 
 Two CI guards enforce this so it cannot happen by accident:
 
-- `ci/validate.py --target-schema` fails the build if a generated catalog declares
+- `just validate-catalog --target-schema` fails the build if a generated catalog declares
   anything other than the configured version.
 - **`ci/assert_catalog_set.py`** downloads the **released** binary (`BUMBLEBEE_RELEASE`),
   assembles the real directory — every asset this repo publishes *plus* the binary's own
@@ -79,7 +79,7 @@ validate → positive-match self-test → publish path as the OSV catalog.
   ecosystem; it is **omitted by default** until `agent-skill` is added to the
   published `exposure-catalog.schema.json` enum (the scanner already matches it at
   runtime — pass `--ecosystems npm,pypi,editor-extension,agent-skill` to
-  `ci/datadog_catalog.py` to include it).
+  `just gen-datadog-catalog` to include it).
 - **`ghsa-malicious.json`** — from the
   [GitHub Advisory Database](https://github.com/github/advisory-database) (CC-BY-4.0),
   keeping only CWE-506 ("Embedded Malicious Code") advisories. Strictly additive to

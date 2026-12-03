@@ -26,7 +26,7 @@ So this check does the only thing that settles it: assemble the real directory
 and run the real deployed binary against it.
 
 Usage:
-    python3 ci/assert_catalog_set.py \
+    uv run --locked python ci/assert_catalog_set.py \
         --binary ./bin/bumblebee-release \
         --bundled ./release/threat_intel \
         --catalog osv-malicious.json --catalog datadog-malicious.json

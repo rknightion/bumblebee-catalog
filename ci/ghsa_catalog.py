@@ -155,7 +155,6 @@ def main():
         try:
             with open(fp) as f:
                 rec = json.load(f)
-        # The publish recipe uses the runner's python3, not the uv check interpreter.
         except (
             json.JSONDecodeError,
             OSError,
