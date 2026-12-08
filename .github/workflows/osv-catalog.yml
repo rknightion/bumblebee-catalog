@@ -55,7 +55,7 @@ jobs:
         with:
           just-version: '1.59.0'
 
-      - uses: rknightion/.github/.github/actions/setup-uv@8246dbad9f85d21485648e11f4ca691ff2def753 # v1.45.1
+      - uses: rknightion/.github/.github/actions/setup-uv@f103ce475506e7b7d9e1be3666fe09477bf5e381 # v1.45.2
 
       - name: Checkout bumblebee (pinned)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
