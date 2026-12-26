@@ -47,9 +47,9 @@ for recipes, CI and examples.
 ## What this repo is
 
 CI that assembles public threat-intelligence catalogs. The only output is a set of release assets on
-the moving `catalog-latest` release, fetched by managed endpoints before every Bumblebee scan. No
-binary, no service, no test suite, nothing that runs meaningfully on a laptop. `README.md` is the
-consumer-facing contract - its asset table is what downstream reads.
+the moving `catalog-latest` release, fetched by managed endpoints before every Bumblebee scan.
+The catalog scripts and their tests can run locally. `README.md` is the consumer-facing
+contract: downstream readers use its asset table.
 
 **No secrets and no private data, ever - including in issues, pull request bodies and `.github/tracker/`.** No host names, endpoint names,
 tenant or account identifiers, no fleet inventory. Write the shape, not the instance. Counts, timings
@@ -57,9 +57,9 @@ and structural findings are fine.
 
 ## Task interface
 
-`just check` is the gate and must pass before you commit. It only proves the scripts parse (fmt
-check, lint, a no-op test) - it does not run them or touch a catalog, so a green run here is a weak
-claim; see "Verifying a change" below for what actually proves a change works. There is no `just ci`
+`just check` is the local gate and must pass before you commit. It checks formatting, lints Python
+and workflows, type-checks Python, runs Python tests on synthetic catalogs, and tests the
+ast-grep rules. It does not fetch real catalog feeds or publish assets. There is no `just ci`
 recipe.
 
 ## Hard constraints
@@ -91,9 +91,9 @@ Every `uses:` is pinned to a 40-character commit SHA with the version in a trail
 
 ## Verifying a change
 
-`ci.yml` runs `just check` and nothing else. It proves the scripts parse. It does not run them, does
-not touch a catalog, and will not fail for most things a change can break. **"The gate passed" is a
-weak claim here.** Evidence, in rising order of strength:
+The `validate` job in `.github/workflows/ci.yml` runs `just check`. Pull request CI also runs
+actionlint, zizmor, the privacy sweep, and the acceptance evidence check. **Neither the local gate
+nor pull request CI proves live publishing works.** Evidence, in rising order of strength:
 
 1. run the changed script locally against a real input and diff the output;
 2. `just lint-workflows` (actionlint + zizmor) for any workflow edit;
