@@ -103,7 +103,7 @@ Note the deliberate split: `BUMBLEBEE_SHA` pins a `main` commit used **only** to
 
 ### OSSF malicious-packages (`.github/workflows/osv-catalog.yml`)
 
-Runs every 4 hours:
+Scheduled every 4 hours. GitHub may delay or skip runs.
 
 1. Checks out `perplexityai/bumblebee` at a **pinned commit** (`tools/osvcatalog` postdates the `v0.1.1` tag) and sparse-checks out `osv/malicious` from `ossf/malicious-packages`.
 2. Runs `osvcatalog` to generate `osv-malicious.json` (malicious-only, enumerated versions, `severity=critical`).
@@ -120,8 +120,6 @@ Two daily feeds broaden coverage beyond the OSSF `malicious-packages` set. Both 
 - **`ghsa-malicious.json`** - built by [`ci/ghsa_catalog.py`](ci/ghsa_catalog.py) from the [GitHub Advisory Database](https://github.com/github/advisory-database) (CC-BY-4.0), keeping only CWE-506 ("Embedded Malicious Code") advisories across `npm`, `pypi`, `go`, `rubygems`, `packagist` and `editor-extension`. Strictly additive to `osv-malicious.json`: advisories that already alias an OSSF `MAL-` ID are skipped. This fills a gap Bumblebee's own `osvcatalog` importer cannot cover, as it only treats `MAL-` IDs as malicious.
 
 ## Operations
-
-A weekly `keepalive` workflow prevents GitHub from auto-disabling scheduled workflows after 60 days of repository inactivity.
 
 To regenerate on demand: open **Actions**, choose **Generate OSV exposure catalog** or **Generate extra exposure catalogs**, and select **Run workflow**. Setting `force_publish` overrides the 10% entry-count drop floor (use only after confirming an upstream feed shrink is legitimate). Do not dispatch both workflows at the same time, as they publish to the same rolling `catalog-latest` release under separate concurrency groups.
 

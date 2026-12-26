@@ -3,8 +3,11 @@ name: Generate OSV exposure catalog
 # Regenerates the Bumblebee OSV exposure catalog from the OSSF malicious-packages
 # feed and publishes it as the `catalog-latest` release asset that endpoints fetch.
 #
-# Cadence: every 4h. The OSSF feed ingests new malicious packages roughly every
-# 4-5h (~18 commits/day), so 4h keeps us within one ingest batch of upstream.
+# The nominal 4h schedule follows the OSSF feed's roughly 4-5h ingest cadence.
+# From 19 Nov to 25 Dec 2026, gaps between scheduled runs had a median of
+# 4.1h, a 90th percentile of 14.7h and a maximum of 28.3h. Gaps exceeded 18h
+# under bad drift. The BumblebeeOsvCatalogStale threshold (>18h for OSV age),
+# not the cron, is the freshness contract.
 
 on:
   schedule:

@@ -36,7 +36,6 @@ The tracker working model is `~/repos/agent-docs/docs/github-tracker.md` (mainta
   downloads the other's assets: a manual dispatch during a scheduled run (osv every 4h, extra daily
   at 05:30 UTC) can assert against a half-updated set. Check the Actions tab; never dispatch both.
 - Generated catalogs, metas and workflow scratch directories are gitignored and never staged.
-- The weekly keepalive empty commit is load-bearing: do not tidy it away.
 
 ## Mutexes
 
