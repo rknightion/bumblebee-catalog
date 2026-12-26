@@ -103,7 +103,7 @@ Note the deliberate split: `BUMBLEBEE_SHA` pins a `main` commit used **only** to
 
 ### OSSF malicious-packages (`.github/workflows/osv-catalog.yml`)
 
-Runs every 4 hours:
+Scheduled every 4 hours. GitHub may delay or skip runs.
 
 1. Checks out `perplexityai/bumblebee` at a **pinned commit** (`tools/osvcatalog` postdates the `v0.1.1` tag) and sparse-checks out `osv/malicious` from `ossf/malicious-packages`.
 2. Runs `osvcatalog` to generate `osv-malicious.json` (malicious-only, enumerated versions, `severity=critical`).
