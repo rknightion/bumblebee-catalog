@@ -121,8 +121,6 @@ Two daily feeds broaden coverage beyond the OSSF `malicious-packages` set. Both 
 
 ## Operations
 
-A weekly `keepalive` workflow prevents GitHub from auto-disabling scheduled workflows after 60 days of repository inactivity.
-
 To regenerate on demand: open **Actions**, choose **Generate OSV exposure catalog** or **Generate extra exposure catalogs**, and select **Run workflow**. Setting `force_publish` overrides the 10% entry-count drop floor (use only after confirming an upstream feed shrink is legitimate). Do not dispatch both workflows at the same time, as they publish to the same rolling `catalog-latest` release under separate concurrency groups.
 
 ## Reporting a problem

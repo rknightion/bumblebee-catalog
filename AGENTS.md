@@ -86,10 +86,6 @@ assertion meaningful.
 upstream feed regression publishing a gutted catalog to the whole fleet. Use it for a legitimate
 large upstream change, never to turn a red run green before establishing why the count dropped.
 
-**The weekly `keepalive` empty commit is load-bearing.** GitHub auto-disables scheduled workflows
-after 60 days of repository inactivity and this repo can be quiet for months. It looks like junk in
-`git log`; do not tidy it away.
-
 Every `uses:` is pinned to a 40-character commit SHA with the version in a trailing comment.
 `zizmor` fails the build otherwise.
 
