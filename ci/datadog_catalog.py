@@ -38,7 +38,8 @@ FOLDER_TO_ECOSYSTEM = {
 # record is representable here via the `versions: [""]` wildcard.
 NAME_ONLY = {"agent-skill"}
 
-SCHEMA_VERSION = "0.1.0"
+# Default schema_version; override with --schema-version or CATALOG_SCHEMA_VERSION.
+DEFAULT_SCHEMA_VERSION = "0.1.0"
 
 
 def build_entries(samples_dir, ecosystems, stats):
@@ -87,7 +88,17 @@ def main():
         "agent-skill is omitted by default until it is added "
         "to the published exposure-catalog schema enum.",
     )
+    ap.add_argument(
+        "--schema-version",
+        default=os.environ.get("CATALOG_SCHEMA_VERSION", "").strip() or DEFAULT_SCHEMA_VERSION,
+        help="exposure catalog schema_version to emit "
+        f"(default: CATALOG_SCHEMA_VERSION env or {DEFAULT_SCHEMA_VERSION})",
+    )
     a = ap.parse_args()
+
+    schema_version = a.schema_version.strip()
+    if not schema_version:
+        sys.exit("datadog_catalog: --schema-version must not be empty")
 
     ecosystems = {e.strip() for e in a.ecosystems.split(",") if e.strip()}
     unknown = ecosystems - set(FOLDER_TO_ECOSYSTEM.values())
@@ -100,7 +111,7 @@ def main():
         sys.exit("datadog_catalog: produced 0 entries — refusing to write")
 
     catalog = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": schema_version,
         "_comment": {
             "source": a.source or "DataDog/malicious-software-packages-dataset",
             "note": "Malicious-package dataset (Apache-2.0). null "

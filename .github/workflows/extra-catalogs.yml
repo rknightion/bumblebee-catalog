@@ -126,6 +126,7 @@ jobs:
           just gen-datadog-catalog \
             --samples dd/samples \
             --source "${DATADOG_REPO}@${DD_SHA}" \
+            --schema-version "$CATALOG_SCHEMA_VERSION" \
             --out datadog-malicious.json
 
       # ---- GitHub Advisory Database (CWE-506 malware) ----
@@ -141,6 +142,7 @@ jobs:
           just gen-ghsa-catalog \
             --advisories ghsa/advisories/github-reviewed \
             --source "${GHSA_REPO}@${GHSA_SHA}" \
+            --schema-version "$CATALOG_SCHEMA_VERSION" \
             --out ghsa-malicious.json
 
       # ---- Floor check vs last-good ----

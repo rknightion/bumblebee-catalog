@@ -1,0 +1,256 @@
+name: Cut over catalog schema version
+
+# Manual atomic cutover across all three catalogs (osv-malicious.json,
+# datadog-malicious.json, ghsa-malicious.json).
+#
+# During a schema_version bump (e.g. 0.1.0 -> 0.2.0), osv-catalog.yml and
+# extra-catalogs.yml cannot publish one at a time because each workflow downloads
+# the other's existing catalog-latest assets and asserts the combined directory
+# shares one schema_version. This workflow builds all three catalogs at the
+# target schema_version together, validates them against the target
+# BUMBLEBEE_RELEASE binary and its bundled threat_intel without reading
+# old-schema peers from catalog-latest, and uploads all six assets in one call.
+#
+# Check the Actions tab before dispatching: do not run concurrently with
+# osv-catalog or extra-catalogs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bumblebee_sha:
+        description: '40-char perplexityai/bumblebee commit SHA for tools/osvcatalog'
+        required: true
+        type: string
+      bumblebee_release:
+        description: 'Target bumblebee release version without v prefix (e.g. 0.2.1)'
+        required: true
+        type: string
+      schema_version:
+        description: 'Target catalog schema_version (e.g. 0.2.0)'
+        required: true
+        type: string
+      force_publish:
+        description: 'Publish even if any entry count drops >10% vs last-good'
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Build and validate all three catalogs without publishing to catalog-latest'
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: catalog-cutover
+  cancel-in-progress: false
+
+jobs:
+  cutover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # update the catalog-latest release atomically
+    env:
+      BUMBLEBEE_REPO: perplexityai/bumblebee
+      BUMBLEBEE_SHA: ${{ inputs.bumblebee_sha }}
+      BUMBLEBEE_RELEASE: ${{ inputs.bumblebee_release }}
+      CATALOG_SCHEMA_VERSION: ${{ inputs.schema_version }}
+      FORCE_PUBLISH: ${{ inputs.force_publish }}
+      DATADOG_REPO: https://github.com/DataDog/malicious-software-packages-dataset
+      GHSA_REPO: https://github.com/github/advisory-database
+      OSV_OUTPUT: osv-malicious.json
+    steps:
+      - name: Validate cutover inputs
+        run: |
+          set -euo pipefail
+          if ! [[ "$BUMBLEBEE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "FAIL: bumblebee_sha must be a 40-character lowercase hex SHA" >&2
+            exit 1
+          fi
+          if ! [[ "$BUMBLEBEE_RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "FAIL: bumblebee_release must be a semver without leading v (e.g. 0.2.1)" >&2
+            exit 1
+          fi
+          if ! [[ "$CATALOG_SCHEMA_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "FAIL: schema_version must be a dotted X.Y.Z version (e.g. 0.2.0)" >&2
+            exit 1
+          fi
+
+      - name: Checkout this repo (CI scripts)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.60.0'
+
+      - uses: rknightion/.github/.github/actions/setup-uv@4c357ce7cfb8d9b7f6282fd66125ec065daa7458 # v1.69.1
+
+      - name: Checkout bumblebee (target SHA)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ${{ env.BUMBLEBEE_REPO }}
+          ref: ${{ env.BUMBLEBEE_SHA }}
+          path: bumblebee
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bumblebee/go.mod
+          cache: true
+          cache-dependency-path: bumblebee/go.sum
+
+      - name: Download target bumblebee release (validation target)
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          base="https://github.com/${BUMBLEBEE_REPO}/releases/download/v${BUMBLEBEE_RELEASE}"
+          tarball="bumblebee_${BUMBLEBEE_RELEASE}_linux_amd64.tar.gz"
+          curl -fsSL "$base/$tarball" -o "release/$tarball"
+          curl -fsSL "$base/checksums.txt" -o release/checksums.txt
+          ( cd release && grep " ${tarball}\$" checksums.txt | sha256sum -c - )
+          tar -xzf "release/$tarball" -C release
+          release/bumblebee version
+
+      # ---- OSV malicious-packages ----
+      - name: Sparse-checkout OSSF malicious-packages
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout --depth 1 \
+            https://github.com/ossf/malicious-packages.git mp
+          git -C mp sparse-checkout init --cone
+          git -C mp sparse-checkout set osv/malicious
+          git -C mp checkout
+          echo "OSSF_SHA=$(git -C mp rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Generate osv-malicious.json
+        working-directory: bumblebee
+        run: |
+          set -euo pipefail
+          go run ./tools/osvcatalog \
+            -source "https://github.com/ossf/malicious-packages@${OSSF_SHA}" \
+            -o "$GITHUB_WORKSPACE/$OSV_OUTPUT" \
+            "$GITHUB_WORKSPACE/mp/osv/malicious/"
+
+      # ---- DataDog malicious-software-packages-dataset ----
+      - name: Fetch DataDog dataset manifests (pinned commit)
+        run: |
+          set -euo pipefail
+          DD_SHA=$(git ls-remote "$DATADOG_REPO" HEAD | cut -f1)
+          echo "DD_SHA=$DD_SHA" >> "$GITHUB_ENV"
+          base="https://raw.githubusercontent.com/DataDog/malicious-software-packages-dataset/${DD_SHA}/samples"
+          for eco in npm pypi ide_extensions; do
+            mkdir -p "dd/samples/$eco"
+            curl -fsSL "$base/$eco/manifest.json" -o "dd/samples/$eco/manifest.json"
+          done
+
+      - name: Generate datadog-malicious.json
+        run: |
+          set -euo pipefail
+          just gen-datadog-catalog \
+            --samples dd/samples \
+            --source "${DATADOG_REPO}@${DD_SHA}" \
+            --schema-version "$CATALOG_SCHEMA_VERSION" \
+            --out datadog-malicious.json
+
+      # ---- GitHub Advisory Database (CWE-506 malware) ----
+      - name: Clone GitHub Advisory Database (shallow)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "$GHSA_REPO" ghsa
+          echo "GHSA_SHA=$(git -C ghsa rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Generate ghsa-malicious.json
+        run: |
+          set -euo pipefail
+          just gen-ghsa-catalog \
+            --advisories ghsa/advisories/github-reviewed \
+            --source "${GHSA_REPO}@${GHSA_SHA}" \
+            --schema-version "$CATALOG_SCHEMA_VERSION" \
+            --out ghsa-malicious.json
+
+      # ---- Floor check vs last-good ----
+      - name: Download last-good catalogs (floor check)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p old
+          gh release download catalog-latest --repo "$GITHUB_REPOSITORY" \
+            -p "$OSV_OUTPUT" -p datadog-malicious.json -p ghsa-malicious.json \
+            -D old || echo "no previous assets"
+
+      - name: Validate all three catalogs + write meta
+        run: |
+          set -euo pipefail
+          force=()
+          if [ "${FORCE_PUBLISH:-false}" = "true" ]; then force=(--force); fi
+          just validate-catalog \
+            --catalog "$OSV_OUTPUT" \
+            --old "old/$OSV_OUTPUT" \
+            --ossf-sha "$OSSF_SHA" \
+            --bumblebee-sha "$BUMBLEBEE_SHA" \
+            --target-schema "$CATALOG_SCHEMA_VERSION" \
+            "${force[@]}"
+          just validate-catalog \
+            --catalog datadog-malicious.json --old old/datadog-malicious.json \
+            --meta-out datadog-meta.json --label datadog \
+            --bumblebee-sha "$BUMBLEBEE_SHA" \
+            --target-schema "$CATALOG_SCHEMA_VERSION" \
+            --provenance "source=${DATADOG_REPO}@${DD_SHA}" \
+            "${force[@]}"
+          just validate-catalog \
+            --catalog ghsa-malicious.json --old old/ghsa-malicious.json \
+            --meta-out ghsa-meta.json --label ghsa \
+            --bumblebee-sha "$BUMBLEBEE_SHA" \
+            --target-schema "$CATALOG_SCHEMA_VERSION" \
+            --provenance "source=${GHSA_REPO}@${GHSA_SHA}" \
+            "${force[@]}"
+
+      - name: Assert the new catalog SET loads with target threat_intel
+        run: |
+          set -euo pipefail
+          just assert-catalog-set \
+            --binary release/bumblebee \
+            --bundled release/threat_intel \
+            --catalog "$OSV_OUTPUT" \
+            --catalog datadog-malicious.json \
+            --catalog ghsa-malicious.json
+
+      - name: Positive-match self-test (all three catalogs match)
+        run: |
+          set -euo pipefail
+          for cat in "$OSV_OUTPUT" datadog-malicious.json ghsa-malicious.json; do
+            PKGVER=$(just make-fixture --catalog "$cat" --out "fixture-$cat")
+            echo "seeded $cat: $PKGVER"
+            release/bumblebee scan \
+              --profile project --root "fixture-$cat" \
+              --exposure-catalog "$cat" \
+              --max-duration 2m \
+              --output file --output-file "scan-$cat.ndjson"
+            just assert-finding --ndjson "scan-$cat.ndjson" \
+              --seed-file "fixture-$cat/seed.json"
+          done
+
+      - name: Publish all six catalog-latest assets atomically
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view catalog-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create catalog-latest --repo "$GITHUB_REPOSITORY" \
+              --latest --title "OSV exposure catalog (rolling)" \
+              --notes "Auto-generated rolling Bumblebee exposure catalogs. The tag is a moving pointer; see each *-meta.json for provenance (generated_at, source, entry_count)."
+          fi
+          gh release upload catalog-latest --repo "$GITHUB_REPOSITORY" --clobber \
+            "$OSV_OUTPUT" catalog-meta.json \
+            datadog-malicious.json datadog-meta.json \
+            ghsa-malicious.json ghsa-meta.json
+          for cat in "$OSV_OUTPUT" datadog-malicious.json ghsa-malicious.json; do
+            echo "Published $cat ($(uv run --locked python -c "import json,sys;print(len(json.load(open(sys.argv[1]))['entries']))" "$cat") entries)"
+          done
