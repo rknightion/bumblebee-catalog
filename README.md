@@ -90,7 +90,9 @@ That makes the version this repository publishes a deployment-coupled decision, 
 
 1. A Bumblebee **release** supporting the new schema exists.
 2. The endpoint deployment's pinned `BUMBLEBEE_VERSION` is raised to it and has rolled out.
-3. Only then bump `CATALOG_SCHEMA_VERSION` in both workflows.
+3. Run **Cut over catalog schema version** (`.github/workflows/catalog-cutover.yml`, `workflow_dispatch` only) with the target `bumblebee_sha`, `bumblebee_release` and `schema_version` (`dry_run: true` builds and validates all three catalogs without publishing), and bump `CATALOG_SCHEMA_VERSION`, `BUMBLEBEE_SHA` and `BUMBLEBEE_RELEASE` in both scheduled workflows.
+
+Running `osv-catalog.yml` or `extra-catalogs.yml` one at a time across a schema boundary fails because each workflow downloads the other's published assets from `catalog-latest` and asserts the combined directory shares one `schema_version`. **Cut over catalog schema version** builds all three catalogs together at the target version, validates them with `ci/assert_catalog_set.py` against the target release's bundled `threat_intel` without downloading old-schema peers, backs up the existing `catalog-latest` assets, uploads all six assets in one run, verifies their SHA-256 digests after upload, and restores the backup if upload or verification fails.
 
 Two CI guards enforce this so it cannot happen by accident:
 
@@ -122,6 +124,8 @@ Two daily feeds broaden coverage beyond the OSSF `malicious-packages` set. Both 
 ## Operations
 
 To regenerate on demand: open **Actions**, choose **Generate OSV exposure catalog** or **Generate extra exposure catalogs**, and select **Run workflow**. Setting `force_publish` overrides the 10% entry-count drop floor (use only after confirming an upstream feed shrink is legitimate). Do not dispatch both workflows at the same time, as they publish to the same rolling `catalog-latest` release under separate concurrency groups.
+
+To cut over all three catalogs to a new `schema_version` once endpoints accept it: check the **Actions** tab to confirm neither `Generate OSV exposure catalog` nor `Generate extra exposure catalogs` is running, then dispatch **Cut over catalog schema version** (`.github/workflows/catalog-cutover.yml`) with `bumblebee_sha`, `bumblebee_release` and `schema_version`. Use `dry_run: true` to verify the build, `ci/assert_catalog_set.py` and self-tests against the target release before publishing.
 
 ## Reporting a problem
 
