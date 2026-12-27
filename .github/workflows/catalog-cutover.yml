@@ -1,7 +1,7 @@
 name: Cut over catalog schema version
 
-# Manual atomic cutover across all three catalogs (osv-malicious.json,
-# datadog-malicious.json, ghsa-malicious.json).
+# Manual three-catalog cutover (osv-malicious.json, datadog-malicious.json,
+# ghsa-malicious.json) in one run.
 #
 # During a schema_version bump (e.g. 0.1.0 -> 0.2.0), osv-catalog.yml and
 # extra-catalogs.yml cannot publish one at a time because each workflow downloads
@@ -9,7 +9,9 @@ name: Cut over catalog schema version
 # shares one schema_version. This workflow builds all three catalogs at the
 # target schema_version together, validates them against the target
 # BUMBLEBEE_RELEASE binary and its bundled threat_intel without reading
-# old-schema peers from catalog-latest, and uploads all six assets in one call.
+# old-schema peers from catalog-latest, backs up existing catalog-latest
+# assets, uploads all six assets in one run, verifies post-upload SHA-256
+# digests, and restores the backup if upload or verification fails.
 #
 # Check the Actions tab before dispatching: do not run concurrently with
 # osv-catalog or extra-catalogs.
@@ -51,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # update the catalog-latest release atomically
+      contents: write # back up, update, and verify the catalog-latest release
     env:
       BUMBLEBEE_REPO: perplexityai/bumblebee
       BUMBLEBEE_SHA: ${{ inputs.bumblebee_sha }}
@@ -236,21 +238,65 @@ jobs:
               --seed-file "fixture-$cat/seed.json"
           done
 
-      - name: Publish all six catalog-latest assets atomically
+      - name: Publish all six catalog-latest assets with backup and rollback
         if: inputs.dry_run != true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if ! gh release view catalog-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          assets=(
+            "$OSV_OUTPUT" catalog-meta.json
+            datadog-malicious.json datadog-meta.json
+            ghsa-malicious.json ghsa-meta.json
+          )
+
+          release_exists=false
+          if gh release view catalog-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            release_exists=true
+          else
             gh release create catalog-latest --repo "$GITHUB_REPOSITORY" \
               --latest --title "OSV exposure catalog (rolling)" \
               --notes "Auto-generated rolling Bumblebee exposure catalogs. The tag is a moving pointer; see each *-meta.json for provenance (generated_at, source, entry_count)."
           fi
-          gh release upload catalog-latest --repo "$GITHUB_REPOSITORY" --clobber \
-            "$OSV_OUTPUT" catalog-meta.json \
-            datadog-malicious.json datadog-meta.json \
-            ghsa-malicious.json ghsa-meta.json
+
+          mkdir -p backup verify
+          backup_files=()
+          if [ "$release_exists" = "true" ]; then
+            existing=$(gh release view catalog-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+            for asset in "${assets[@]}"; do
+              if grep -Fxq "$asset" <<< "$existing"; then
+                gh release download catalog-latest --repo "$GITHUB_REPOSITORY" -p "$asset" -D backup
+                backup_files+=("backup/$asset")
+              fi
+            done
+          fi
+
+          rollback() {
+            echo "ERROR: cutover publish or verification failed; restoring backed-up catalog-latest assets" >&2
+            if [ "${#backup_files[@]}" -gt 0 ]; then
+              gh release upload catalog-latest --repo "$GITHUB_REPOSITORY" --clobber "${backup_files[@]}" || true
+            fi
+          }
+
+          if ! gh release upload catalog-latest --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"; then
+            rollback
+            exit 1
+          fi
+
+          for asset in "${assets[@]}"; do
+            if ! gh release download catalog-latest --repo "$GITHUB_REPOSITORY" -p "$asset" -D verify; then
+              rollback
+              exit 1
+            fi
+            expected_sha=$(sha256sum "$asset" | cut -d' ' -f1)
+            actual_sha=$(sha256sum "verify/$asset" | cut -d' ' -f1)
+            if [ "$expected_sha" != "$actual_sha" ]; then
+              echo "ERROR: post-upload SHA-256 mismatch for $asset ($actual_sha != $expected_sha)" >&2
+              rollback
+              exit 1
+            fi
+          done
+
           for cat in "$OSV_OUTPUT" datadog-malicious.json ghsa-malicious.json; do
             echo "Published $cat ($(uv run --locked python -c "import json,sys;print(len(json.load(open(sys.argv[1]))['entries']))" "$cat") entries)"
           done

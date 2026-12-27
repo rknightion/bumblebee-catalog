@@ -92,7 +92,7 @@ That makes the version this repository publishes a deployment-coupled decision, 
 2. The endpoint deployment's pinned `BUMBLEBEE_VERSION` is raised to it and has rolled out.
 3. Run **Cut over catalog schema version** (`.github/workflows/catalog-cutover.yml`, `workflow_dispatch` only) with the target `bumblebee_sha`, `bumblebee_release` and `schema_version` (`dry_run: true` builds and validates all three catalogs without publishing), and bump `CATALOG_SCHEMA_VERSION`, `BUMBLEBEE_SHA` and `BUMBLEBEE_RELEASE` in both scheduled workflows.
 
-Running `osv-catalog.yml` or `extra-catalogs.yml` one at a time across a schema boundary fails because each workflow downloads the other's published assets from `catalog-latest` and asserts the combined directory shares one `schema_version`. **Cut over catalog schema version** builds all three catalogs together at the target version, validates them with `ci/assert_catalog_set.py` against the target release's bundled `threat_intel` without downloading old-schema peers, and uploads all six assets in one call.
+Running `osv-catalog.yml` or `extra-catalogs.yml` one at a time across a schema boundary fails because each workflow downloads the other's published assets from `catalog-latest` and asserts the combined directory shares one `schema_version`. **Cut over catalog schema version** builds all three catalogs together at the target version, validates them with `ci/assert_catalog_set.py` against the target release's bundled `threat_intel` without downloading old-schema peers, backs up the existing `catalog-latest` assets, uploads all six assets in one run, verifies their SHA-256 digests after upload, and restores the backup if upload or verification fails.
 
 Two CI guards enforce this so it cannot happen by accident:
 
