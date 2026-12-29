@@ -40,8 +40,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: extra-catalogs
+  group: catalog-latest
   cancel-in-progress: false
+  queue: max
 
 env:
   BUMBLEBEE_REPO: perplexityai/bumblebee

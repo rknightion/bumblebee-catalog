@@ -123,9 +123,11 @@ Two daily feeds broaden coverage beyond the OSSF `malicious-packages` set. Both 
 
 ## Operations
 
-To regenerate on demand: open **Actions**, choose **Generate OSV exposure catalog** or **Generate extra exposure catalogs**, and select **Run workflow**. Setting `force_publish` overrides the 10% entry-count drop floor (use only after confirming an upstream feed shrink is legitimate). Do not dispatch both workflows at the same time, as they publish to the same rolling `catalog-latest` release under separate concurrency groups.
+To regenerate on demand: open **Actions**, choose **Generate OSV exposure catalog** or **Generate extra exposure catalogs**, and select **Run workflow**. Setting `force_publish` overrides the 10% entry-count drop floor (use only after confirming an upstream feed shrink is legitimate).
 
-To cut over all three catalogs to a new `schema_version` once endpoints accept it: check the **Actions** tab to confirm neither `Generate OSV exposure catalog` nor `Generate extra exposure catalogs` is running, then dispatch **Cut over catalog schema version** (`.github/workflows/catalog-cutover.yml`) with `bumblebee_sha`, `bumblebee_release` and `schema_version`. Use `dry_run: true` to verify the build, `ci/assert_catalog_set.py` and self-tests against the target release before publishing.
+GitHub Actions runs the three `catalog-latest` publishers one at a time. New scheduled or manual runs queue without cancelling an active run or replacing an already queued cutover. The queue holds up to 100 pending runs; GitHub cancels new arrivals if it is full.
+
+To cut over all three catalogs once endpoints accept the new schema, follow the [schema rollout order](#schema-version-coupling). Use `dry_run: true` to verify the build, catalog-set check and self-tests against the target release before publishing. The queue does not change the settings a run was queued with, so the schema settings bump in both scheduled workflows is still part of the cutover.
 
 ## Reporting a problem
 

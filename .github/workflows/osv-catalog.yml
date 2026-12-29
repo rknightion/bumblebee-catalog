@@ -22,8 +22,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: osv-catalog
+  group: catalog-latest
   cancel-in-progress: false
+  queue: max
 
 env:
   BUMBLEBEE_REPO: perplexityai/bumblebee
