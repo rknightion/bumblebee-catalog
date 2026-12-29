@@ -70,12 +70,13 @@ mismatch exits 2 before the scan starts - no packages, no findings, no `scan_sum
 can fire. Detection is off while everything looks green. The safe ordering and the current state are
 in the `ci/validate.py` docstring; `BBC-0001` is the only place the bump may happen.
 
-**`BUMBLEBEE_SHA` and `BUMBLEBEE_RELEASE` do different jobs - never conflate them.** `BUMBLEBEE_SHA`
-pins a `main` commit used only to build the `osvcatalog` generator. `BUMBLEBEE_RELEASE` pins the
-released binary the fleet runs and is used for all acceptance validation. Validating against `main`
-was the original gap: `main` accepts catalogs the deployed binary rejects, so CI goes green while
-endpoints silently stop detecting. Both values live in `osv-catalog.yml` and `extra-catalogs.yml`;
-changing one file only is drift.
+**Use `BUMBLEBEE_RELEASE`, not `BUMBLEBEE_SHA`, for acceptance validation.** `BUMBLEBEE_SHA` pins
+`main` for the `osvcatalog` generator. `BUMBLEBEE_RELEASE` pins the released binary the fleet runs.
+`main` can accept catalogs the deployed binary rejects, so validating against `main` can leave CI
+green while endpoints stop detecting. When changing `BUMBLEBEE_RELEASE`, update
+`BUMBLEBEE_RELEASE_SHA256` to match the release archive in the same commit. Keep the pins in sync
+between `osv-catalog.yml` and `extra-catalogs.yml`; both verify the archive before extracting it.
+For cutover input values, follow the [schema rollout order](README.md#schema-version-coupling).
 
 **`ci/assert_catalog_set.py` is the only check that can catch a bad catalog set.** `ci/validate.py`
 checks one file in isolation, and every file in an unloadable set is individually valid - only the

@@ -42,8 +42,9 @@ The tracker working model is `~/repos/agent-docs/docs/github-tracker.md` (mainta
 - The `catalog-latest` release is a moving tag with live consumers: root only, one at a time.
 - Upstream feeds (OSSF malicious-packages, the DataDog dataset, the GitHub Advisory Database) are
   rate-limited and read-only: clone once and share the checkout path.
-- Single owner, one commit, both files: `CATALOG_SCHEMA_VERSION`, `BUMBLEBEE_SHA`,
-  `BUMBLEBEE_RELEASE` (read by `ci/validate.py`). `ci/validate.py` and `README.md`'s consumer table
+- One lane, one commit, both scheduled workflows: `CATALOG_SCHEMA_VERSION`, `BUMBLEBEE_SHA`,
+  `BUMBLEBEE_RELEASE` and `BUMBLEBEE_RELEASE_SHA256`. Change the release version and its checksum
+  together so both archive checks pass. `ci/validate.py` and `README.md`'s consumer table
   move together. Never change `CATALOG_SCHEMA_VERSION` outside `BBC-0001`.
 - `osv-catalog.yml` and `extra-catalogs.yml` share a deliberate shape: a change to the shape is one
   lane touching both.
