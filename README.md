@@ -90,7 +90,8 @@ That makes the version this repository publishes a deployment-coupled decision, 
 
 1. A Bumblebee **release** supporting the new schema exists.
 2. The endpoint deployment's pinned `BUMBLEBEE_VERSION` is raised to it and has rolled out.
-3. Run **Cut over catalog schema version** (`.github/workflows/catalog-cutover.yml`, `workflow_dispatch` only) with the target `bumblebee_sha`, `bumblebee_release` and `schema_version` (`dry_run: true` builds and validates all three catalogs without publishing), and bump `CATALOG_SCHEMA_VERSION`, `BUMBLEBEE_SHA` and `BUMBLEBEE_RELEASE` in both scheduled workflows.
+3. Verify the SHA-256 of the target release's `linux_amd64` tarball against the GitHub release asset digest. Pass the 64 hex characters without the `sha256:` prefix as `bumblebee_release_sha256` alongside `bumblebee_release`, `bumblebee_sha` and `schema_version` in **Cut over catalog schema version** (`.github/workflows/catalog-cutover.yml`, `workflow_dispatch` only). Run with `dry_run: true` to build and validate all three catalogs before publishing.
+4. As part of the cutover, change `BUMBLEBEE_RELEASE` and `BUMBLEBEE_RELEASE_SHA256` together in both scheduled workflows, along with `CATALOG_SCHEMA_VERSION` and `BUMBLEBEE_SHA`. Use the same values as the cutover run.
 
 Running `osv-catalog.yml` or `extra-catalogs.yml` one at a time across a schema boundary fails because each workflow downloads the other's published assets from `catalog-latest` and asserts the combined directory shares one `schema_version`. **Cut over catalog schema version** builds all three catalogs together at the target version, validates them with `ci/assert_catalog_set.py` against the target release's bundled `threat_intel` without downloading old-schema peers, backs up the existing `catalog-latest` assets, uploads all six assets in one run, verifies their SHA-256 digests after upload, and restores the backup if upload or verification fails.
 
