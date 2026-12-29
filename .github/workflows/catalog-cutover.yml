@@ -30,6 +30,10 @@ on:
         description: 'Target bumblebee release version without v prefix (e.g. 0.2.1)'
         required: true
         type: string
+      bumblebee_release_sha256:
+        description: 'SHA-256 of the target linux_amd64 release tarball (64 hex characters)'
+        required: true
+        type: string
       schema_version:
         description: 'Target catalog schema_version (e.g. 0.2.0)'
         required: true
@@ -62,6 +66,7 @@ jobs:
       BUMBLEBEE_REPO: perplexityai/bumblebee
       BUMBLEBEE_SHA: ${{ inputs.bumblebee_sha }}
       BUMBLEBEE_RELEASE: ${{ inputs.bumblebee_release }}
+      BUMBLEBEE_RELEASE_SHA256: ${{ inputs.bumblebee_release_sha256 }}
       CATALOG_SCHEMA_VERSION: ${{ inputs.schema_version }}
       FORCE_PUBLISH: ${{ inputs.force_publish }}
       DATADOG_REPO: https://github.com/DataDog/malicious-software-packages-dataset
@@ -77,6 +82,10 @@ jobs:
           fi
           if ! [[ "$BUMBLEBEE_RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
             echo "FAIL: bumblebee_release must be a semver without leading v (e.g. 0.2.1)" >&2
+            exit 1
+          fi
+          if ! [[ "$BUMBLEBEE_RELEASE_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "FAIL: bumblebee_release_sha256 must be 64 hex characters" >&2
             exit 1
           fi
           if ! [[ "$CATALOG_SCHEMA_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -117,8 +126,7 @@ jobs:
           base="https://github.com/${BUMBLEBEE_REPO}/releases/download/v${BUMBLEBEE_RELEASE}"
           tarball="bumblebee_${BUMBLEBEE_RELEASE}_linux_amd64.tar.gz"
           curl -fsSL "$base/$tarball" -o "release/$tarball"
-          curl -fsSL "$base/checksums.txt" -o release/checksums.txt
-          ( cd release && grep " ${tarball}\$" checksums.txt | sha256sum -c - )
+          printf '%s  %s\n' "$BUMBLEBEE_RELEASE_SHA256" "release/$tarball" | sha256sum -c -
           tar -xzf "release/$tarball" -C release
           release/bumblebee version
 

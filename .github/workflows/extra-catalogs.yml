@@ -52,6 +52,7 @@ env:
   # v0.1.2 accepts only schema 0.1.0 while main accepts 0.1.0 and 0.2.0.
   # Keep in step with BUMBLEBEE_VERSION in the bumblebee-intune installer.
   BUMBLEBEE_RELEASE: 0.1.2
+  BUMBLEBEE_RELEASE_SHA256: 53b080cf3ddb692b0c4e5492ef4785b4c54daf1624fcd0fcba3958116a0be8d9
   # NOT a free choice -- see the docstring in ci/validate.py. Raising this ahead
   # of the deployed binary silently drops every catalog here from every scan.
   CATALOG_SCHEMA_VERSION: 0.1.0
@@ -83,8 +84,7 @@ jobs:
           base="https://github.com/${BUMBLEBEE_REPO}/releases/download/v${BUMBLEBEE_RELEASE}"
           tarball="bumblebee_${BUMBLEBEE_RELEASE}_linux_amd64.tar.gz"
           curl -fsSL "$base/$tarball" -o "release/$tarball"
-          curl -fsSL "$base/checksums.txt" -o release/checksums.txt
-          ( cd release && grep " ${tarball}\$" checksums.txt | sha256sum -c - )
+          printf '%s  %s\n' "$BUMBLEBEE_RELEASE_SHA256" "release/$tarball" | sha256sum -c -
           tar -xzf "release/$tarball" -C release
           release/bumblebee version
 
