@@ -46,13 +46,11 @@ concurrency:
 
 env:
   BUMBLEBEE_REPO: perplexityai/bumblebee
-  # Same pin as osv-catalog.yml — keep schema_version (0.1.0) in sync with
-  # the deployed binary; the self-test builds this exact commit.
+  # Record the same provenance pin as osv-catalog.yml in the catalog metadata.
   BUMBLEBEE_SHA: 156df7a272c9fc6bdd74df04fdabbf99477214de
-  # The RELEASE the fleet runs. All acceptance validation happens against this,
-  # not the main checkout above: v0.1.2 accepts only schema 0.1.0 while main
-  # accepts 0.1.0 and 0.2.0. Keep in step with BUMBLEBEE_VERSION in the
-  # bumblebee-intune installer.
+  # The RELEASE the fleet runs. All acceptance validation happens against this:
+  # v0.1.2 accepts only schema 0.1.0 while main accepts 0.1.0 and 0.2.0.
+  # Keep in step with BUMBLEBEE_VERSION in the bumblebee-intune installer.
   BUMBLEBEE_RELEASE: 0.1.2
   # NOT a free choice -- see the docstring in ci/validate.py. Raising this ahead
   # of the deployed binary silently drops every catalog here from every scan.
@@ -77,25 +75,6 @@ jobs:
           just-version: '1.60.0'
 
       - uses: rknightion/.github/.github/actions/setup-uv@5219cef42be4ef05913f17b3a601b6abf7e1f003 # v1.69.13
-
-      - name: Checkout bumblebee (pinned)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          repository: ${{ env.BUMBLEBEE_REPO }}
-          ref: ${{ env.BUMBLEBEE_SHA }}
-          path: bumblebee
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: bumblebee/go.mod
-          cache: true
-          cache-dependency-path: bumblebee/go.sum
-
-      - name: Build bumblebee (generator only)
-        working-directory: bumblebee
-        run: go build -o "$GITHUB_WORKSPACE/bin/bumblebee" ./cmd/bumblebee
 
       - name: Download the DEPLOYED release (validation target)
         run: |
