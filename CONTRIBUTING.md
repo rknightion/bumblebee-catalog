@@ -12,16 +12,15 @@ facts is edited here; changes to the rest go to that repository.
 
 <!-- vended:repo-facts:begin -->
 bumblebee-catalog is CI that assembles public threat-intelligence catalogs and publishes them as
-assets on the moving `catalog-latest` release; there is no binary, service or test suite. `just setup`
-installs the pinned tools (`just`, Python for the `ci/*.py` scripts and `actionlint` for
-`just lint-workflows`). `just check` only proves the scripts parse: it does not run them or touch a
-catalog, so a green run is a weak claim. Say which evidence level you reached: a local run diffed
-against a real input, `just lint-workflows`, or a `workflow_dispatch` run of the affected workflow.
-`just --list` shows every task.
+assets on the moving `catalog-latest` release. `just setup` installs the locked check tools.
+`just check` runs checks on synthetic catalogs but does not exercise live publishing. Say which
+evidence level you reached: a local run diffed against a real input, `just lint-workflows`, or a
+`workflow_dispatch` run of the affected workflow. `just --list` shows every task.
 
-Never dispatch both catalog workflows during a scheduled run, because they publish to the same release
-and each downloads the other's assets. Keep every host, endpoint, tenant or account identifier and any
-fleet inventory out of the repository and out of issues and pull requests.
+All three `catalog-latest` publishers share one queue. Only maintainers dispatch them. Check the
+Actions tab first and dispatch only one publisher at a time. Follow the
+[operations notes](README.md#operations). Keep every host, endpoint, tenant or account identifier and
+any fleet inventory out of the repository and out of issues and pull requests.
 <!-- vended:repo-facts:end -->
 
 ## Get set up

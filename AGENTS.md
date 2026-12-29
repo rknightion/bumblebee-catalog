@@ -96,11 +96,11 @@ actionlint, zizmor, the privacy sweep, and the acceptance evidence check. **Neit
 nor pull request CI proves live publishing works.** Evidence, in rising order of strength:
 
 1. run the changed script locally against a real input and diff the output;
-2. `just lint-workflows` (actionlint + zizmor) for any workflow edit;
-3. a `workflow_dispatch` run of the affected workflow - the only thing that proves the publish path
-   still works end to end. Both catalog workflows publish to the same release under separate
-   concurrency groups (`osv-catalog`, `extra-catalogs`), so check the Actions tab first and never
-   dispatch both at once.
+2. `just lint-workflows` for any workflow edit;
+3. a maintainer's `workflow_dispatch` run of the affected workflow, the only end-to-end proof of
+   publishing. All three `catalog-latest` publishers share one queue. Check the Actions tab first
+   and dispatch only one publisher at a time. Follow the [operations notes](README.md#operations) for
+   regeneration and schema cutovers.
 
 Say which level you actually reached.
 

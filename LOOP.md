@@ -32,9 +32,9 @@ The tracker working model is `~/repos/agent-docs/docs/github-tracker.md` (mainta
   broken without failing.
 - `ci/validate.py` checks one catalog; only `ci/assert_catalog_set.py` catches a set that cannot
   load together.
-- The two catalog workflows publish to one release under separate concurrency groups, and each
-  downloads the other's assets: a manual dispatch during a scheduled run (osv every 4h, extra daily
-  at 05:30 UTC) can assert against a half-updated set. Check the Actions tab; never dispatch both.
+- All three `catalog-latest` publishers share one queue. The root checks the Actions tab for active
+  and pending runs and dispatches only one publisher at a time. Queued runs keep their original
+  settings; follow the [operations notes](README.md#operations) for schema cutovers.
 - Generated catalogs, metas and workflow scratch directories are gitignored and never staged.
 
 ## Mutexes
