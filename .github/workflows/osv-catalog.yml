@@ -22,8 +22,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: osv-catalog
+  group: catalog-latest
   cancel-in-progress: false
+  queue: max
 
 env:
   BUMBLEBEE_REPO: perplexityai/bumblebee
@@ -74,10 +75,6 @@ jobs:
           go-version-file: bumblebee/go.mod
           cache: true
           cache-dependency-path: bumblebee/go.sum
-
-      - name: Build bumblebee (generator only)
-        working-directory: bumblebee
-        run: go build -o "$GITHUB_WORKSPACE/bin/bumblebee" ./cmd/bumblebee
 
       - name: Download the DEPLOYED release (validation target)
         run: |

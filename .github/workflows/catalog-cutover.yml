@@ -13,8 +13,11 @@ name: Cut over catalog schema version
 # assets, uploads all six assets in one run, verifies post-upload SHA-256
 # digests, and restores the backup if upload or verification fails.
 #
-# Check the Actions tab before dispatching: do not run concurrently with
-# osv-catalog or extra-catalogs.
+# All three publishers share one concurrency group. A later scheduled run
+# joins the queue instead of replacing a pending cutover if there is room.
+# As part of the cutover, update the schema settings in both scheduled
+# workflows. A queued run with old settings can fail the set check after
+# the cutover instead of publishing an old-schema catalog.
 
 on:
   workflow_dispatch:
@@ -45,8 +48,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: catalog-cutover
+  group: catalog-latest
   cancel-in-progress: false
+  queue: max
 
 jobs:
   cutover:
