@@ -32,11 +32,11 @@ lint:
 typecheck:
     uv run --locked ty check ci tests
 
-# lint and audit GitHub Actions workflows (needs actionlint + zizmor on PATH)
+# lint and audit GitHub Actions workflows (needs arbitre + zizmor on PATH)
 [group('check')]
 [no-exit-message]
 lint-workflows:
-    actionlint
+    arbitre --profile correctness
     zizmor .github/workflows/
 
 # use synthetic files; do not fetch upstream feeds or publish assets
