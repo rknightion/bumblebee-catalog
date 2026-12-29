@@ -32,9 +32,9 @@ The tracker working model is `~/repos/agent-docs/docs/github-tracker.md` (mainta
   broken without failing.
 - `ci/validate.py` checks one catalog; only `ci/assert_catalog_set.py` catches a set that cannot
   load together.
-- The two catalog workflows publish to one release under separate concurrency groups, and each
-  downloads the other's assets: a manual dispatch during a scheduled run (osv every 4h, extra daily
-  at 05:30 UTC) can assert against a half-updated set. Check the Actions tab; never dispatch both.
+- All three `catalog-latest` publishers share one queue. The root checks the Actions tab for active
+  and pending runs and dispatches only one publisher at a time. Queued runs keep their original
+  settings; follow the [operations notes](README.md#operations) for schema cutovers.
 - Generated catalogs, metas and workflow scratch directories are gitignored and never staged.
 
 ## Mutexes
@@ -42,8 +42,9 @@ The tracker working model is `~/repos/agent-docs/docs/github-tracker.md` (mainta
 - The `catalog-latest` release is a moving tag with live consumers: root only, one at a time.
 - Upstream feeds (OSSF malicious-packages, the DataDog dataset, the GitHub Advisory Database) are
   rate-limited and read-only: clone once and share the checkout path.
-- Single owner, one commit, both files: `CATALOG_SCHEMA_VERSION`, `BUMBLEBEE_SHA`,
-  `BUMBLEBEE_RELEASE` (read by `ci/validate.py`). `ci/validate.py` and `README.md`'s consumer table
+- One lane, one commit, both scheduled workflows: `CATALOG_SCHEMA_VERSION`, `BUMBLEBEE_SHA`,
+  `BUMBLEBEE_RELEASE` and `BUMBLEBEE_RELEASE_SHA256`. Change the release version and its checksum
+  together so both archive checks pass. `ci/validate.py` and `README.md`'s consumer table
   move together. Never change `CATALOG_SCHEMA_VERSION` outside `BBC-0001`.
 - `osv-catalog.yml` and `extra-catalogs.yml` share a deliberate shape: a change to the shape is one
   lane touching both.
